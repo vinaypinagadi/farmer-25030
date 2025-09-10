@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Crop Recommendation — Prototype</title>
+  <meta name="description" content="Mobile-first prototype: AI-based crop recommendations with multilingual voice/chat, image support, offline mode, dark theme." />
+  <style>
+    :root{
+      --bg:#0f1724; --panel:#0b1220; --muted:#9aa8bf; --accent:#6ee7b7; --card:#0d1624; --glass: rgba(255,255,255,0.03);
+      --bg-light:#f6f9fc; --panel-light:#ffffff; --muted-light:#4b5563; --accent-light:#059669; --card-light:#ffffff;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    [data-theme="light"]{ --bg:var(--bg-light); --panel:var(--panel-light); --muted:var(--muted-light); --accent:var(--accent-light); --card:var(--card-light); }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg), #051225);color:var(--muted);}
+    .app{max-width:900px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr;gap:12px}
+    header{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .brand{display:flex;gap:10px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent), #3b82f6);display:flex;align-items:center;justify-content:center;color:#022; font-weight:700}
+    h1{font-size:18px;margin:0;color:var(--accent);}
+    .controls{display:flex;gap:8px;align-items:center}
+    button,select,input{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:8px;color:var(--muted);}
+    .panel{background:var(--panel);padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.4)}
+    .grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media(min-width:800px){.grid{grid-template-columns:48% 52%}}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    .row{display:flex;gap:8px}
+    .input{width:100%;}
+    .big{min-height:220px}
+    .result-list{display:flex;flex-direction:column;gap:8px}
+    .card{background:var(--card);padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+    .chip{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px;background:rgba(255,255,255,0.02)}
+    footer{font-size:12px;color:var(--muted);text-align:center;padding:10px}
+    .chat{display:flex;flex-direction:column;gap:8px;height:220px;overflow:auto;padding:8px}
+    .msg{max-width:80%;padding:8px;border-radius:10px}
+    .msg.user{align-self:flex-end;background:linear-gradient(90deg,#0b1220,#0f1724);border:1px solid rgba(255,255,255,0.03);}
+    .msg.bot{align-self:flex-start;background:linear-gradient(90deg,#072f3f,#072a2a);border:1px solid rgba(255,255,255,0.03);}
+    .bottom{display:flex;gap:8px;align-items:center}
+    .micro{padding:8px;border-radius:8px}
+    .crop-row{display:flex;justify-content:space-between;align-items:center}
+    .big-graph{height:120px;background:linear-gradient(180deg,rgba(0,0,0,0.1),transparent);border-radius:8px}
+    .toggle{display:inline-flex;align-items:center;gap:6px}
+    .lang-btn{cursor:pointer;padding:6px;border-radius:6px}
+    .small{font-size:13px;color:var(--muted)}
+    a{color:var(--accent)}
+  </style>
+</head>
+<body data-theme="dark">
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">AI</div>
+        <div>
+          <h1>AI Crop Recommendation</h1>
+          <div class="small">Prototype — mobile-first, multilingual, offline-capable</div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="toggle">
+          <label class="small">Theme</label>
+          <button id="themeToggle" title="Toggle dark/light">🌙</button>
+        </div>
+        <div>
+          <label class="small">Language</label>
+          <select id="langSelect">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="te">తెలుగు</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="panel">
+        <label>Farmer profile</label>
+        <div class="row">
+          <input id="farmerName" class="input" placeholder="Farmer name" />
+          <input id="farmArea" style="width:110px" placeholder="Area (ha)" />
+        </div>
+        <div style="height:8px"></div>
+        <label>Soil & Field Data (enter or fetch)</label>
+        <div class="row">
+          <input id="soilPH" class="input" placeholder="pH (e.g., 6.5)" />
+          <input id="soilMoist" style="width:110px" placeholder="Moist %" />
+        </div>
+        <div style="height:8px"></div>
+        <div class="row">
+          <select id="sensorOption" class="input">
+            <option value="manual">Manual input</option>
+            <option value="satellite">Fetch (satellite mock)</option>
+            <option value="iot">Fetch (IoT mock)</option>
+          </select>
+          <button id="fetchData">Fetch</button>
+        </div>
+
+        <div style="height:8px"></div>
+        <label>Upload field image (disease detection)</label>
+        <div class="row">
+          <input type="file" id="fieldImage" accept="image/*" />
+          <button id="detectBtn">Detect</button>
+        </div>
+        <div id="imgPreview" style="margin-top:8px"></div>
+
+        <div style="height:12px"></div>
+        <label>Past crop rotation (last 3 seasons)</label>
+        <input id="rotation" placeholder="e.g., maize -> chickpea -> fallow" />
+
+        <div style="height:12px"></div>
+        <div class="row">
+          <button id="recommendBtn">Get Recommendations</button>
+          <button id="saveProfile">Save (offline)</button>
+        </div>
+
+        <div style="height:12px"></div>
+        <div class="small">Notes: This prototype contains heuristics and simulated API calls. Replace mocks with real APIs: SoilGrids, Bhuvan, market APIs, TensorFlow/ONNX models for vision and crop prediction.</div>
+      </section>
+
+      <aside class="panel">
+        <label>Chat & Voice (ask the assistant)</label>
+        <div class="chat card" id="chatWindow" aria-live="polite"></div>
+
+        <div class="bottom">
+          <input id="chatInput" class="input" placeholder="Ask about crops, soil, markets..." />
+          <button id="sendChat">Send</button>
+          <button id="voiceBtn" class="micro" title="Use voice (Web Speech API)">🎤</button>
+        </div>
+
+        <div style="height:12px"></div>
+        <label>Recommendations</label>
+        <div id="recommendations" class="result-list"></div>
+
+        <div style="height:12px"></div>
+        <div class="card">
+          <div class="crop-row"><strong>Sustainability</strong><span id="sustainScore" class="chip">—</span></div>
+          <div style="height:8px"></div>
+          <div class="big-graph" id="miniGraph"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="small">Prototype — replace mocks with real satellite, market, and ML services. <a href="#" id="exportBtn">Export report</a></footer>
+  </div>
+
+  <script>
+    // ---------- Utilities & i18n (simple) ----------
+    const i18n = {
+      en: { fetched: 'Fetched data', recs: 'Recommendations', saved: 'Profile saved offline' },
+      hi: { fetched: 'डेटा प्राप्त हुआ', recs: 'सिफारिशें', saved: 'प्रोफ़ाइल ऑफ़लाइन सहेजा गया' },
+      te: { fetched: 'డేటా పొందినది', recs: 'సిఫార్సులు', saved: 'ప్రొఫైల్ ఆఫ్లైన్‌గా సేవ్ చేయబడింది' }
+    };
+    let LANG = 'en';
+    const el = id=>document.getElementById(id);
+
+    // Theme
+    const themeToggle = el('themeToggle');
+    const body = document.body;
+    themeToggle.onclick = ()=>{
+      const isDark = body.getAttribute('data-theme')==='dark';
+      body.setAttribute('data-theme', isDark? 'light':'dark');
+      themeToggle.textContent = isDark? '☀️':'🌙';
+    }
+
+    // Language
+    document.getElementById('langSelect').addEventListener('change', (e)=>{ LANG = e.target.value; pushChat('bot', translate('fetched')+': '+LANG) })
+    function translate(key){ return i18n[LANG][key] || i18n.en[key] || key }
+
+    // Simple chat UI
+    const chatWindow = el('chatWindow');
+    function pushChat(who, text){
+      const d = document.createElement('div'); d.className = 'msg ' + (who==='user'? 'user':'bot'); d.textContent = text; chatWindow.appendChild(d); chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    // Voice input
+    const voiceBtn = el('voiceBtn');
+    let recognition;
+    if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new Rec();
+      recognition.lang = 'en-IN';
+      recognition.onresult = (ev)=>{ const t = ev.results[0][0].transcript; el('chatInput').value = t; pushChat('user', t); processChat(t); }
+    } else { voiceBtn.style.display='none' }
+    voiceBtn.onclick = ()=>{ if(recognition) recognition.start() }
+
+    el('sendChat').onclick = ()=>{ const t = el('chatInput').value.trim(); if(!t) return; pushChat('user', t); el('chatInput').value=''; processChat(t) }
+
+    function processChat(text){
+      pushChat('bot', generateAssistantReply(text));
+    }
+
+    function generateAssistantReply(text){
+      // Lightweight heuristic assistant - replace with LLM/GPT responding through API
+      text = text.toLowerCase();
+      if(text.includes('which crop')||text.includes('recommend')){
+        recommendCrops();
+        return translate('recs') + ' — shown on right.';
+      }
+      if(text.includes('market')||text.includes('price')){
+        return 'Market snapshot: local market demand rising for pulses and vegetables. (mock)';
+      }
+      return 'I can recommend crops, forecast yield, and detect disease from images. Try: "Recommend crops" or upload an image.';
+    }
+
+    // ---------- Mock fetchers (replace with real APIs) ----------
+    function mockFetchSatellite(){
+      // Simulate SoilGrids / Bhuvan combined response
+      return new Promise(resolve=>{
+        setTimeout(()=>resolve({ph:6.3, moisture:28, n:0.12, p:0.06, k:0.15, lat:17.4, lon:78.4}), 800)
+      })
+    }
+    function mockFetchIot(){
+      return new Promise(resolve=>{
+        setTimeout(()=>resolve({ph:6.8, moisture:34, n:0.09, p:0.03, k:0.2}), 500)
+      })
+    }
+
+    el('fetchData').onclick = async ()=>{
+      const opt = el('sensorOption').value;
+      pushChat('bot','Fetching...');
+      let data = null;
+      if(opt==='satellite') data = await mockFetchSatellite();
+      else if(opt==='iot') data = await mockFetchIot();
+      else { pushChat('bot','Manual mode — enter values.'); return }
+      el('soilPH').value = data.ph;
+      el('soilMoist').value = data.moisture;
+      pushChat('bot', translate('fetched'));
+    }
+
+    // ---------- Image disease detection (mock) ----------
+    el('detectBtn').onclick = ()=>{
+      const f = el('fieldImage').files[0];
+      if(!f) { pushChat('bot','Please choose an image.'); return }
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        const img = new Image(); img.src = reader.result; img.style.maxWidth='100%'; el('imgPreview').innerHTML=''; el('imgPreview').appendChild(img);
+        pushChat('bot','Analyzing image...');
+        // Simulate on-device vision model (replace with TFJS / ONNX)
+        setTimeout(()=>{
+          const diseases = ['healthy','leaf-spot','blight','mildew'];
+          const pick = diseases[Math.floor(Math.random()*diseases.length)];
+          pushChat('bot','Detected: '+pick+' (mock). Suggested action: '+(pick==='healthy'?'No action necessary.':'Apply recommended treatment and test soil.'));
+        },900)
+      }
+      reader.readAsDataURL(f);
+    }
+
+    // ---------- Recommendation engine (heuristic) ----------
+    function recommendCrops(){
+      const ph = parseFloat(el('soilPH').value) || 6.5;
+      const moist = parseFloat(el('soilMoist').value) || 30;
+      const area = parseFloat(el('farmArea').value) || 1;
+      const rotation = el('rotation').value || '';
+
+      // Simple rule-based crop suitability (demo). Replace with ML model that uses weather, market APIs, past rotations.
+      const candidates = [];
+      if(ph>=6 && ph<=7.5) candidates.push({name:'Maize',yield: (3.0*area).toFixed(2),profit:(1200*area).toFixed(0),score:78});
+      if(ph>=5.5 && moist>=25) candidates.push({name:'Pulses (Chickpea)',yield:(1.1*area).toFixed(2),profit:(1600*area).toFixed(0),score:82});
+      if(ph>=6.5 && moist>=30) candidates.push({name:'Vegetables (Tomato)',yield:(5.0*area).toFixed(2),profit:(4200*area).toFixed(0),score:75});
+      if(ph<5.5) candidates.push({name:'Acid-tolerant: Millet',yield:(2.5*area).toFixed(2),profit:(900*area).toFixed(0),score:70});
+
+      // Penalize if rotation recently had same crop
+      for(const c of candidates){ if(rotation.toLowerCase().includes(c.name.split(' ')[0].toLowerCase())) c.score -=12 }
+
+      // Add market trend (mock) — would be API-scraped normally
+      candidates.forEach(c=>{ if(c.name.toLowerCase().includes('puls')) c.profit = Math.round(parseInt(c.profit) * 1.12) })
+
+      // Sort by score
+      candidates.sort((a,b)=>b.score-a.score);
+
+      // Show
+      const out = el('recommendations'); out.innerHTML='';
+      let totalScore = 0;
+      for(const r of candidates){ totalScore += r.score; const card = document.createElement('div'); card.className='card'; card.innerHTML = `<div style="display:flex;justify-content:space-between"><strong>${r.name}</strong><span class="chip">Score ${r.score}</span></div><div class="small">Est. yield: ${r.yield} t | Est. profit: ₹${r.profit}</div>`; out.appendChild(card) }
+      const avg = candidates.length?Math.round(totalScore/candidates.length):0; el('sustainScore').textContent = avg || '—'; renderMiniGraph(candidates);
+    }
+
+    function renderMiniGraph(items){
+      const g = el('miniGraph'); g.innerHTML='';
+      const max = Math.max(...items.map(i=>i.score), 100);
+      const w = g.clientWidth || 280;
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS,'svg'); svg.setAttribute('width','100%'); svg.setAttribute('height','100%');
+      items.forEach((it, idx)=>{
+        const rect = document.createElementNS(svgNS,'rect');
+        const bw = Math.max(12, (w/items.length)-8);
+        rect.setAttribute('x', idx*(bw+8)); rect.setAttribute('y', 120 - (it.score/max*100)); rect.setAttribute('width', bw); rect.setAttribute('height', (it.score/max*100)); rect.setAttribute('rx',6);
+        rect.setAttribute('fill', 'rgba(107, 114, 128, 0.6)'); svg.appendChild(rect);
+      });
+      g.appendChild(svg);
+    }
+
+    // ---------- Save & offline storage ----------
+    el('saveProfile').onclick = ()=>{
+      const profile = {name:el('farmerName').value, area:el('farmArea').value, ph:el('soilPH').value, moisture:el('soilMoist').value, rotation:el('rotation').value, ts:Date.now()};
+      localStorage.setItem('farmerProfile', JSON.stringify(profile)); pushChat('bot', translate('saved'));
+    }
+    // load on start
+    window.addEventListener('load', ()=>{
+      const p = JSON.parse(localStorage.getItem('farmerProfile')||'null'); if(p){ el('farmerName').value=p.name; el('farmArea').value=p.area; el('soilPH').value=p.ph; el('soilMoist').value=p.moisture; el('rotation').value=p.rotation }
+    })
+
+    // ---------- Export report (simple) ----------
+    el('exportBtn').addEventListener('click', (e)=>{
+      e.preventDefault();
+      const profile = JSON.parse(localStorage.getItem('farmerProfile')||'{}');
+      const recs = Array.from(document.querySelectorAll('#recommendations .card')).map(c=>c.innerText);
+      const content = `Farmer Report\n\nProfile:\n${JSON.stringify(profile, null, 2)}\n\nRecommendations:\n${recs.join('\n---\n')}`;
+      const blob = new Blob([content], {type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download = `farm-report-${Date.now()}.txt`; a.click(); URL.revokeObjectURL(url);
+    })
+
+    // ---------- Simple service worker registration for caching (PWA/offline) ----------
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('sw-ai-crop.js').catch(()=>{});
+    }
+
+    // ---------- Buttons ----------
+    el('recommendBtn').onclick = recommendCrops;
+
+    // Accessibility: allow enter to send chat
+    el('chatInput').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ el('sendChat').click(); e.preventDefault(); } })
+
+    // Allow image drop onto preview
+    document.addEventListener('dragover', e=>e.preventDefault());
+    document.addEventListener('drop', e=>{ if(e.dataTransfer.files && e.dataTransfer.files[0]){ el('fieldImage').files = e.dataTransfer.files; } e.preventDefault(); });
+
+  </script>
+
+  <!-- NOTE: service worker file is referenced; include a minimal sw file when deploying -->
+</body>
+</html>
